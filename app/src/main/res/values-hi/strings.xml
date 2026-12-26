@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Groq Chat</string>
+    <string name="widget_description">Groq Chat तक त्वरित पहुँच</string>
+    <string name="shortcut_new_chat">नई चैट</string>
+    <string name="shortcut_settings">सेटिंग्स खोलें</string>
+    <string name="cd_open_drawer">चैट सूची खोलें</string>
+    <string name="cd_close_drawer">चैट सूची बंद करें</string>
+    <string name="cd_settings">सेटिंग्स</string>
+    <string name="cd_send_message">संदेश भेजें</string>
+    <string name="cd_attach">फ़ाइल या छवि जोड़ें</string>
+    <string name="cd_mic">आवाज़ इनपुट</string>
+    <string name="cd_message_user">आपका संदेश</string>
+    <string name="cd_message_assistant">सहायक का उत्तर</string>
+    <string name="no_matches">कोई मेल नहीं</string>
+    <string name="nothing_here">यहाँ कुछ नहीं</string>
+    <string name="copied">कॉपी हो गया</string>
+    <string name="chat_list">चैट सूची</string>
+    <string name="conversation">बातचीत</string>
+    <string name="message_deleted">संदेश हटाया गया</string>
+    <string name="undo">पूर्ववत</string>
+    <string name="error_no_network">इंटरनेट नहीं। वाई‑फ़ाई या मोबाइल डेटा जाँचें।</string>
+    <string name="error_rate_limit">दर सीमा। थोड़ी प्रतीक्षा करें या मॉडल बदलें।</string>
+    <string name="error_invalid_key">अमान्य API कुंजी। सेटिंग्स में console.groq.com/keys से कुंजी डालें।</string>
+    <string name="export_markdown">Markdown निर्यात</string>
+    <string name="incognito">गुप्त चैट</string>
+    <string name="tool_log">टूल लॉग</string>
+    <string name="preset_fast">तेज़</string>
+    <string name="preset_cheap">सस्ता</string>
+    <string name="preset_smart">स्मार्ट</string>
+    <string name="widget_continue">जारी रखें</string>
+</resources>
