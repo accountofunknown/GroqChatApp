@@ -1,4 +1,4 @@
-name: Build and smoke test
+name: Unzip to main, build APK, and smoke test
 
 on:
   push:
@@ -6,29 +6,65 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   unit-and-apk:
-    name: Unit tests + debug APK
+    name: Unzip to main + Unit tests + APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Unzip project
+      - name: Unzip GroqChatApp.zip and commit extracted files to main
         run: |
           set -euo pipefail
           if [ -f GroqChatApp.zip ]; then
-            unzip -q -o GroqChatApp.zip
+            TMP_DIR="$(mktemp -d)"
+            unzip -q -o GroqChatApp.zip -d "$TMP_DIR"
+
+            SRC=""
+            for d in "$TMP_DIR/GroqChatApp/GroqChatApp/GroqChatApp" "$TMP_DIR/GroqChatApp/GroqChatApp" "$TMP_DIR/GroqChatApp" "$TMP_DIR"; do
+              if [ -f "$d/settings.gradle.kts" ] || [ -f "$d/app/build.gradle.kts" ]; then
+                SRC="$d"
+                break
+              fi
+            done
+            if [ -z "$SRC" ]; then
+              SRC="$(find "$TMP_DIR" -name settings.gradle.kts -not -path '*/.*' | head -1 | xargs -r dirname)"
+            fi
+            test -n "$SRC" && test -f "$SRC/app/build.gradle.kts"
+
+            # Sync extracted project files into repo root without overwriting .github/workflows
+            rsync -a --exclude='.git' --exclude='.github/workflows' "$SRC/" ./
+            rm -rf "$TMP_DIR"
+
+            # Remove the archive after extraction and push files to main (on push / manual dispatch)
+            if [ "${GITHUB_EVENT_NAME}" = "push" ] || [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+              rm -f GroqChatApp.zip
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add -A
+              if ! git diff --cached --quiet; then
+                git commit -m "chore: extract GroqChatApp.zip into repository [skip ci]"
+                git push origin "HEAD:${GITHUB_REF_NAME}"
+              fi
+            fi
           fi
+
           ROOT=""
-          for d in GroqChatApp/GroqChatApp/GroqChatApp GroqChatApp/GroqChatApp GroqChatApp .; do
+          for d in . GroqChatApp GroqChatApp/GroqChatApp; do
             if [ -f "$d/settings.gradle.kts" ] || [ -f "$d/app/build.gradle.kts" ]; then
               ROOT="$d"
               break
             fi
           done
           if [ -z "$ROOT" ]; then
-            ROOT=$(find . -name settings.gradle.kts -not -path '*/.*' | head -1 | xargs -I{} dirname {})
+            ROOT="$(find . -name settings.gradle.kts -not -path '*/.*' | head -1 | xargs -r dirname)"
           fi
           echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
           echo "Using project root: $ROOT"
@@ -68,10 +104,10 @@ jobs:
             gradle assembleRelease --stacktrace
           fi
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug
+          name: app-apks
           path: |
             ${{ env.PROJECT_ROOT }}/app/build/outputs/apk/debug/*.apk
             ${{ env.PROJECT_ROOT }}/app/build/outputs/apk/release/*.apk
@@ -83,23 +119,26 @@ jobs:
     timeout-minutes: 45
     needs: unit-and-apk
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout latest branch state
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.head_ref || github.ref_name }}
 
-      - name: Unzip project
+      - name: Locate project root
         run: |
           set -euo pipefail
-          if [ -f GroqChatApp.zip ]; then
+          if [ -f GroqChatApp.zip ] && [ ! -f app/build.gradle.kts ]; then
             unzip -q -o GroqChatApp.zip
           fi
           ROOT=""
-          for d in GroqChatApp/GroqChatApp/GroqChatApp GroqChatApp/GroqChatApp GroqChatApp .; do
+          for d in . GroqChatApp GroqChatApp/GroqChatApp; do
             if [ -f "$d/settings.gradle.kts" ] || [ -f "$d/app/build.gradle.kts" ]; then
               ROOT="$d"
               break
             fi
           done
           if [ -z "$ROOT" ]; then
-            ROOT=$(find . -name settings.gradle.kts -not -path '*/.*' | head -1 | xargs -I{} dirname {})
+            ROOT="$(find . -name settings.gradle.kts -not -path '*/.*' | head -1 | xargs -r dirname)"
           fi
           echo "PROJECT_ROOT=$ROOT" >> "$GITHUB_ENV"
           test -f "$ROOT/app/build.gradle.kts"
