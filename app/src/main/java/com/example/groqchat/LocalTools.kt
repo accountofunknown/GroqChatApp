@@ -17,7 +17,7 @@ object LocalTools {
             )
         )
 
-    val definitions: JSONArray = JSONArray().apply {
+    val definitions: JSONArray by lazy { JSONArray().apply {
         put(fn(
             "get_current_time",
             "Get the current date and time, optionally for an IANA time zone such as Asia/Tokyo.",
@@ -31,7 +31,7 @@ object LocalTools {
             listOf("expression")
         ))
         DeviceTools.definitions.forEach { put(it) }
-    }
+    } }
 
     val names = listOf("get_current_time", "calculate") + DeviceTools.names
 
@@ -40,17 +40,21 @@ object LocalTools {
         (0 until definitions.length()).map { definitions.getJSONObject(it) }
             .filter { it.getJSONObject("function").getString("name") !in disabled }
 
+    internal fun formatCurrentTime(timezone: String): String = try {
+        val z = timezone.ifBlank { ZoneId.systemDefault().id }
+        ZonedDateTime.now(ZoneId.of(z)).format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy HH:mm:ss (z)"))
+    } catch (e: Exception) { "Error: ${e.message}" }
+
+    internal fun evaluateMath(expression: String): String = try {
+        val v = Parser(expression).parse()
+        if (v == v.toLong().toDouble() && abs(v) < 1e15) v.toLong().toString() else v.toString()
+    } catch (e: Exception) { "Error: ${e.message}" }
+
     fun run(name: String, args: String): String = try {
         val a = if (args.isBlank()) JSONObject() else JSONObject(args)
         when (name) {
-            "get_current_time" -> {
-                val z = a.str("timezone").ifBlank { ZoneId.systemDefault().id }
-                ZonedDateTime.now(ZoneId.of(z)).format(DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy HH:mm:ss (z)"))
-            }
-            "calculate" -> {
-                val v = Parser(a.str("expression")).parse()
-                if (v == v.toLong().toDouble() && abs(v) < 1e15) v.toLong().toString() else v.toString()
-            }
+            "get_current_time" -> formatCurrentTime(a.str("timezone"))
+            "calculate" -> evaluateMath(a.str("expression"))
             else -> "Unknown tool: $name"
         }
     } catch (e: Exception) { "Error: ${e.message}" }

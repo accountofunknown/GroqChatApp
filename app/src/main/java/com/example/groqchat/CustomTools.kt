@@ -56,7 +56,7 @@ object CustomTools {
     fun fill(template: String, args: String, encode: Boolean = false): String {
         val obj = try { if (args.isBlank()) JSONObject() else JSONObject(args) } catch (e: Exception) { JSONObject() }
         return PLACEHOLDER.replace(template) { m ->
-            val v = if (obj.isNull(m.groupValues[1])) "" else obj.opt(m.groupValues[1]).toString()
+            val v = if (obj.isNull(m.groupValues[1])) "" else obj.opt(m.groupValues[1])?.toString().orEmpty()
             if (encode) URLEncoder.encode(v, "UTF-8") else v
         }
     }

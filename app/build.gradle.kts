@@ -10,7 +10,7 @@ plugins {
 val katexVersion = "0.16.11"
 val katexAssets = layout.buildDirectory.dir("generated/katex-assets")
 
-val fetchKatex by tasks.registering {
+val fetchKatex = tasks.register("fetchKatex") {
     val outDir = katexAssets.get().asFile
     outputs.dir(outDir)
     outputs.upToDateWhen { File(outDir, "katex/katex.min.js").exists() }
@@ -56,7 +56,7 @@ val fetchKatex by tasks.registering {
 val mermaidVersion = "10.9.1"
 val mermaidAssets = layout.buildDirectory.dir("generated/mermaid-assets")
 
-val fetchMermaid by tasks.registering {
+val fetchMermaid = tasks.register("fetchMermaid") {
     val outDir = mermaidAssets.get().asFile
     outputs.dir(outDir)
     outputs.upToDateWhen { File(outDir, "mermaid/mermaid.min.js").exists() }
@@ -127,10 +127,15 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
     sourceSets { getByName("main") { assets.srcDir(katexAssets); assets.srcDir(mermaidAssets) } }
 }
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
+    }
+}
+
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.09.03"))
     implementation("androidx.compose.material3:material3")

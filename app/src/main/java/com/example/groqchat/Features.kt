@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.CallSplit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -154,7 +155,7 @@ fun SwipeableMessage(
                             onClick = { onBranch(); menuOpen = false },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         ) {
-                            Icon(Icons.Default.CallSplit, null, Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)); Text("Branch from here")
+                            Icon(Icons.AutoMirrored.Filled.CallSplit, null, Modifier.size(20.dp)); Spacer(Modifier.width(10.dp)); Text("Branch from here")
                         }
                     }
                     if (onDelete != null) {

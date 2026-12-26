@@ -9,6 +9,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentPaste
@@ -175,7 +176,7 @@ fun OnboardingScreen(
                     ) {
                         Text("Get key", style = MaterialTheme.typography.labelMedium, color = cs.primary)
                         Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Default.OpenInNew, null, Modifier.size(14.dp), tint = cs.primary)
+                        Icon(Icons.AutoMirrored.Filled.OpenInNew, null, Modifier.size(14.dp), tint = cs.primary)
                     }
                 }
                 Spacer(Modifier.height(6.dp))

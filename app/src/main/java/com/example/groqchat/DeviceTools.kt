@@ -34,7 +34,7 @@ object DeviceTools {
             )
         )
 
-    val definitions: List<JSONObject> = listOf(
+    val definitions: List<JSONObject> by lazy { listOf(
         fn("get_battery", "Get the phone's battery level and whether it is charging."),
         fn("get_device_info", "Get basic details about this phone: model, Android version, language and time zone."),
         fn("read_clipboard", "Read the text currently on the phone's clipboard. The user is asked to allow this each time."),
@@ -44,7 +44,7 @@ object DeviceTools {
             "List upcoming calendar events with title, time and place. The user is asked to allow this.",
             JSONObject().put("days", JSONObject().put("type", "integer").put("description", "How many days ahead to look (1-30, default 7)"))
         ),
-    )
+    ) }
 
     fun permissionFor(name: String): String? = when (name) {
         "get_location" -> Manifest.permission.ACCESS_COARSE_LOCATION

@@ -38,6 +38,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -958,12 +960,12 @@ fun AssistantItem(vm: ChatViewModel, m: Msg, isLast: Boolean, scale: Float) {
                     IconButton(
                         onClick = { vm.selectVariant(m.id, m.variant - 1) }, enabled = m.variant > 0 && !vm.busy,
                         modifier = Modifier.size(28.dp)
-                    ) { Icon(Icons.Default.KeyboardArrowLeft, "Previous version", Modifier.size(20.dp)) }
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous version", Modifier.size(20.dp)) }
                     Text("${m.variant + 1} / ${m.variants.size}", fontSize = 12.sp, color = cs.onSurfaceVariant)
                     IconButton(
                         onClick = { vm.selectVariant(m.id, m.variant + 1) }, enabled = m.variant < m.variants.lastIndex && !vm.busy,
                         modifier = Modifier.size(28.dp)
-                    ) { Icon(Icons.Default.KeyboardArrowRight, "Next version", Modifier.size(20.dp)) }
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next version", Modifier.size(20.dp)) }
                     TextButton(onClick = { showCompare = true }) {
                         Text("Compare", style = MaterialTheme.typography.labelMedium, color = cs.primary)
                     }
