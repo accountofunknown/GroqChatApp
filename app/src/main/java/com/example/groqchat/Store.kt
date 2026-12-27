@@ -13,6 +13,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 
 data class ChatMeta(
     val id: String,
@@ -29,6 +30,16 @@ data class ChatMeta(
 data class ChatHit(val meta: ChatMeta, val snippet: String)
 
 private class ChatDb(ctx: Context) : SQLiteOpenHelper(ctx, "chats.db", null, 2) {
+    override fun onConfigure(db: SQLiteDatabase) {
+        super.onConfigure(db)
+        db.enableWriteAheadLogging()
+    }
+
+    override fun onOpen(db: SQLiteDatabase) {
+        super.onOpen(db)
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_usage_ts ON usage(ts)")
+    }
+
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE chats (id TEXT PRIMARY KEY, title TEXT NOT NULL, updated INTEGER NOT NULL, " +
@@ -156,7 +167,8 @@ class Store(private val ctx: Context) {
     // ------------------------------------------------------------------ messages
 
     private fun sha1(s: String): String =
-        MessageDigest.getInstance("SHA-1").digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        MessageDigest.getInstance("SHA-1").digest(s.toByteArray(Charsets.UTF_8))
+            .joinToString("") { String.format(Locale.US, "%02x", it) }
 
     private fun imageDir(chatId: String) = File(ctx.filesDir, "images/$chatId")
 
@@ -176,8 +188,10 @@ class Store(private val ctx: Context) {
     }
 
     private fun loadImage(chatId: String, ref: String): String? {
-        val f = File(imageDir(chatId), ref.removePrefix("img:"))
-        if (!f.exists()) return null
+        val name = ref.removePrefix("img:")
+        if (name.isEmpty() || !name.all { it in '0'..'9' || it in 'a'..'f' }) return null
+        val f = File(imageDir(chatId), name)
+        if (!f.exists() || f.length() > 16L * 1024L * 1024L) return null
         val raw = try { f.readBytes() } catch (e: Exception) { return null }
         if (raw.size < 2) return null
         val body = raw.copyOfRange(1, raw.size)

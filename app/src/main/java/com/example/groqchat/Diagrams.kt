@@ -131,7 +131,7 @@ fun DiagramBlock(kind: String, source: String) {
     val isMermaid = kind == "mermaid"
 
     Surface(
-        color = cs.surfaceVariant.copy(alpha = 0.5f), shape = RoundedCornerShape(12.dp),
+        color = cs.surfaceContainerLow, shape = LpuCardShape,
         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
     ) {
         Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
@@ -247,7 +247,7 @@ fun FullscreenCode(title: String, code: AnnotatedString, raw: String, onDismiss:
                 val body = Modifier.weight(1f).fillMaxWidth().verticalScroll(v)
                 Box((if (wrap) body else body.horizontalScroll(h)).padding(12.dp)) {
                     SelectionContainer {
-                        Text(code, fontFamily = FontFamily.Monospace, fontSize = size.sp, lineHeight = (size * 1.45f).sp)
+                        Text(code, fontFamily = IbmPlexMonoFamily, fontSize = size.sp, lineHeight = (size * 1.45f).sp)
                     }
                 }
             }

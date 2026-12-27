@@ -13,3 +13,8 @@
 -dontwarn com.google.crypto.tink.**
 -keep class com.google.crypto.tink.** { *; }
 -keep class androidx.security.crypto.** { *; }
+
+# Protect WebView JS bridge methods under R8
+-keepclassmembers class com.example.groqchat.** {
+    @android.webkit.JavascriptInterface <methods>;
+}

@@ -153,7 +153,7 @@ fun GroqApp(
             text = {
                 Column(Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState())) {
                     SelectionContainer {
-                        Text(body, fontSize = 14.sp, fontFamily = FontFamily.Monospace)
+                        Text(body, fontSize = 14.sp, fontFamily = IbmPlexMonoFamily)
                     }
                 }
             },
@@ -188,7 +188,7 @@ fun GroqApp(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("The model is asking you for this result.", fontSize = 13.sp)
-                    if (r.args.isNotBlank()) Text(r.args, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    if (r.args.isNotBlank()) Text(r.args, fontSize = 12.sp, fontFamily = IbmPlexMonoFamily)
                     OutlinedTextField(
                         value = answer, onValueChange = { answer = it },
                         label = { Text("Your answer") }, modifier = Modifier.fillMaxWidth(), minLines = 2
@@ -220,7 +220,7 @@ fun GroqApp(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${a.server} wants to run this tool.")
-                    if (a.args.isNotBlank()) Text(a.args.take(1500), fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    if (a.args.isNotBlank()) Text(a.args.take(1500), fontSize = 12.sp, fontFamily = IbmPlexMonoFamily)
                 }
             },
             confirmButton = { TextButton(onClick = { vm.answerApproval(true) }) { Text("Allow") } },
@@ -980,7 +980,7 @@ fun AssistantItem(vm: ChatViewModel, m: Msg, isLast: Boolean, scale: Float) {
                     Text(
                         simpleLineDiff(prev, cur),
                         fontSize = 11.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = IbmPlexMonoFamily,
                         color = cs.onSurfaceVariant,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -990,7 +990,7 @@ fun AssistantItem(vm: ChatViewModel, m: Msg, isLast: Boolean, scale: Float) {
                 }
             }
             m.toolCalls.forEach {
-                Text("→ ${it.name}(${it.args})", fontSize = 12.sp, fontFamily = FontFamily.Monospace, color = cs.onSurfaceVariant)
+                Text("→ ${it.name}(${it.args})", fontSize = 12.sp, fontFamily = IbmPlexMonoFamily, color = cs.onSurfaceVariant)
             }
             if (m.text.isNotBlank() && !m.error && !(vm.busy && isLast)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -61,11 +61,14 @@ class GroqApi(private val key: () -> String) {
         return ApiException(r.code, msg, r.header("retry-after"))
     }
 
+    private fun requireBody(r: Response): okhttp3.ResponseBody =
+        r.body ?: throw ApiException(r.code, "Empty response body", r.header("retry-after"))
+
     // GET /models
     suspend fun listModels(): List<ModelInfo> = withContext(Dispatchers.IO) {
         client.newCall(req("/models").get().build()).execute().use { r ->
             if (!r.isSuccessful) throw error(r)
-            val arr = JSONObject(r.body!!.string()).getJSONArray("data")
+            val arr = JSONObject(requireBody(r).string()).getJSONArray("data")
             (0 until arr.length()).map { arr.getJSONObject(it) }
                 .map { ModelInfo(it.getString("id"), it.str("owned_by"), it.optInt("context_window"), it.optBoolean("active", true)) }
                 .filter { it.active }
@@ -77,16 +80,16 @@ class GroqApi(private val key: () -> String) {
     suspend fun chat(body: JSONObject, stream: Boolean, onDelta: (String, String) -> Unit): ChatResult =
         withContext(Dispatchers.IO) {
             val call = client.newCall(req("/chat/completions").post(body.toString().toRequestBody(jsonType)).build())
-            val handle = coroutineContext[Job]!!.invokeOnCompletion { if (it != null) call.cancel() }
+            val handle = coroutineContext[Job]?.invokeOnCompletion { if (it != null) call.cancel() }
             try {
                 call.execute().use { r ->
                     if (!r.isSuccessful) throw error(r)
                     val limits = r.header("x-ratelimit-remaining-requests")?.let { "$it req left" }
-                    val base = if (stream) parseStream(r, onDelta) else parseFull(JSONObject(r.body!!.string()))
+                    val base = if (stream) parseStream(r, onDelta) else parseFull(JSONObject(requireBody(r).string()))
                     base.copy(usage = listOfNotNull(base.usage, limits).joinToString(" · ").ifBlank { null }, rate = rateOf(r))
                 }
             } finally {
-                handle.dispose()
+                handle?.dispose()
             }
         }
 
@@ -115,7 +118,9 @@ class GroqApi(private val key: () -> String) {
     }
 
     private fun parseFull(j: JSONObject): ChatResult {
-        val ch = j.getJSONArray("choices").getJSONObject(0)
+        val choices = j.optJSONArray("choices")
+        if (choices == null || choices.length() == 0) throw ApiException(500, "Model returned no choices", null)
+        val ch = choices.getJSONObject(0)
         val m = ch.getJSONObject("message")
         val calls = mutableListOf<ToolCall>()
         m.optJSONArray("tool_calls")?.let { a ->
@@ -141,14 +146,14 @@ class GroqApi(private val key: () -> String) {
         var lastNums = Triple(0, 0, 0L)
         var finish: String? = null
         var lastEmit = 0L
-        val src = r.body!!.source()
+        val src = requireBody(r).source()
         while (true) {
             val line = src.readUtf8Line() ?: break
             if (!line.startsWith("data:")) continue
             val data = line.removePrefix("data:").trim()
             if (data == "[DONE]") break
             if (data.isEmpty()) continue
-            val j = JSONObject(data)
+            val j = try { JSONObject(data) } catch (_: Exception) { continue }
             j.optJSONObject("error")?.let { throw ApiException(500, it.str("message"), null) }
             usageOf(j)?.let { usage = it; lastNums = nums(j) }
             val choices = j.optJSONArray("choices") ?: continue
@@ -198,16 +203,17 @@ class GroqApi(private val key: () -> String) {
     // POST /responses  (remote MCP servers, connectors, built-in tools)
     suspend fun respond(body: JSONObject, onDelta: ((String, String) -> Unit)? = null): ChatResult = withContext(Dispatchers.IO) {
         val call = client.newCall(req("/responses").post(body.toString().toRequestBody(jsonType)).build())
-        val handle = coroutineContext[Job]!!.invokeOnCompletion { if (it != null) call.cancel() }
+        val handle = coroutineContext[Job]?.invokeOnCompletion { if (it != null) call.cancel() }
         try {
             call.execute().use { r ->
                 if (!r.isSuccessful) throw error(r)
-                val streaming = onDelta != null && r.header("Content-Type").orEmpty().contains("text/event-stream")
-                val res = if (streaming) parseResponsesStream(r, onDelta!!) else parseResponses(JSONObject(r.body!!.string()))
+                val deltaCb = onDelta
+                val streaming = deltaCb != null && r.header("Content-Type").orEmpty().contains("text/event-stream")
+                val res = if (streaming && deltaCb != null) parseResponsesStream(r, deltaCb) else parseResponses(JSONObject(requireBody(r).string()))
                 res.copy(rate = rateOf(r))
             }
         } finally {
-            handle.dispose()
+            handle?.dispose()
         }
     }
 
@@ -260,7 +266,7 @@ class GroqApi(private val key: () -> String) {
         val reasoning = StringBuilder()
         var completed: JSONObject? = null
         var lastEmit = 0L
-        val src = r.body!!.source()
+        val src = requireBody(r).source()
         while (true) {
             val line = src.readUtf8Line() ?: break
             if (!line.startsWith("data:")) continue
@@ -296,7 +302,7 @@ class GroqApi(private val key: () -> String) {
             val path = if (translate) "/audio/translations" else "/audio/transcriptions"
             client.newCall(req(path).post(form.build()).build()).execute().use { r ->
                 if (!r.isSuccessful) throw error(r)
-                JSONObject(r.body!!.string()).getString("text").trim()
+                JSONObject(requireBody(r).string()).getString("text").trim()
             }
         }
 
@@ -307,7 +313,21 @@ class GroqApi(private val key: () -> String) {
                 .put("voice", voice).put("response_format", "wav")
             client.newCall(req("/audio/speech").post(body.toString().toRequestBody(jsonType)).build()).execute().use { r ->
                 if (!r.isSuccessful) throw error(r)
-                out.outputStream().use { o -> r.body!!.byteStream().copyTo(o) }
+                val body = requireBody(r)
+                val buf = ByteArray(8192)
+                var total = 0L
+                val maxBytes = 16L * 1024L * 1024L
+                body.byteStream().use { inp ->
+                    out.outputStream().use { o ->
+                        while (true) {
+                            val n = inp.read(buf)
+                            if (n <= 0) break
+                            total += n
+                            if (total > maxBytes) throw ApiException(413, "Audio response exceeded 16 MB limit", null)
+                            o.write(buf, 0, n)
+                        }
+                    }
+                }
             }
         }
 }

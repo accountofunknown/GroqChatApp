@@ -143,7 +143,7 @@ internal fun buildWebView(c: Context, js: Boolean = true, zoom: Boolean = false,
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
             setOnLongClickListener(null)
         }
-        addJavascriptInterface(SizeBridge(onSize), "Android")
+        if (js) addJavascriptInterface(SizeBridge(onSize), "Android")
         webViewClient = object : WebViewClient() {
             // Bundled assets are served from the app. Other sub-resources (e.g. from model-written TeX) get an
             // empty 404. The page itself (main frame, supplied via loadDataWithBaseURL) must be left alone,
