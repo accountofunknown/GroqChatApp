@@ -1,4 +1,4 @@
-name: Unzip to main, build APK, and smoke test
+name: Unzip to main, build signed APK, and smoke test
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   unit-and-apk:
-    name: Unzip to main + Unit tests + APK
+    name: Unzip to main + Unit tests + Signed APK
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -70,6 +70,11 @@ jobs:
           echo "Using project root: $ROOT"
           test -f "$ROOT/app/build.gradle.kts"
 
+          APP_VERSION="$(sed -n 's/.*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$ROOT/app/build.gradle.kts" | head -1)"
+          APP_VERSION="${APP_VERSION:-1.0}"
+          echo "APP_VERSION=$APP_VERSION" >> "$GITHUB_ENV"
+          echo "Detected versionName=$APP_VERSION, build=${GITHUB_RUN_NUMBER}"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -86,7 +91,34 @@ jobs:
             gradle testDebugUnitTest --stacktrace
           fi
 
-      - name: Assemble debug APK
+      - name: Decode release signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          MISSING=""
+          [ -z "${KEYSTORE_BASE64:-}" ] && MISSING="$MISSING KEYSTORE_BASE64"
+          [ -z "${KEYSTORE_PASSWORD:-}" ] && MISSING="$MISSING KEYSTORE_PASSWORD"
+          [ -z "${KEY_ALIAS:-}" ] && MISSING="$MISSING KEY_ALIAS"
+          [ -z "${KEY_PASSWORD:-}" ] && MISSING="$MISSING KEY_PASSWORD"
+
+          if [ -z "$MISSING" ]; then
+            KS_FILE="${RUNNER_TEMP}/release.jks"
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KS_FILE"
+            chmod 600 "$KS_FILE"
+            echo "RELEASE_KEYSTORE_PATH=$KS_FILE" >> "$GITHUB_ENV"
+            echo "RELEASE_SIGNED=true" >> "$GITHUB_ENV"
+            echo "Release signing keystore decoded successfully."
+          else
+            echo "RELEASE_SIGNED=false" >> "$GITHUB_ENV"
+            echo "::warning::Release APK will be unsigned. Missing secret(s):$MISSING"
+          fi
+
+      - name: Assemble debug APK (when unsigned)
+        if: env.RELEASE_SIGNED != 'true'
         working-directory: ${{ env.PROJECT_ROOT }}
         run: |
           if [ -x ./gradlew ]; then
@@ -95,8 +127,12 @@ jobs:
             gradle assembleDebug --stacktrace
           fi
 
-      - name: Assemble release APK (R8, unsigned)
+      - name: Assemble release APK (R8)
         working-directory: ${{ env.PROJECT_ROOT }}
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           if [ -x ./gradlew ]; then
             ./gradlew assembleRelease --stacktrace
@@ -104,10 +140,39 @@ jobs:
             gradle assembleRelease --stacktrace
           fi
 
-      - name: Upload APKs
+      - name: Verify and package signed release APK
+        if: env.RELEASE_SIGNED == 'true'
+        working-directory: ${{ env.PROJECT_ROOT }}
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -f "$APK" || { echo "::error::Expected signed APK at $APK not found"; ls -la app/build/outputs/apk/release/; exit 1; }
+          APKSIGNER="$(find "${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}/build-tools" -name apksigner | sort -V | tail -1)"
+          "$APKSIGNER" verify --print-certs "$APK"
+
+          OUT_NAME="GroqChat-v${APP_VERSION}-build${GITHUB_RUN_NUMBER}"
+          mkdir -p "${RUNNER_TEMP}/release-apk"
+          cp "$APK" "${RUNNER_TEMP}/release-apk/${OUT_NAME}.apk"
+          echo "RELEASE_ARTIFACT_NAME=$OUT_NAME" >> "$GITHUB_ENV"
+          echo "Packaged signed APK: ${OUT_NAME}.apk"
+
+      - name: Clean up decoded keystore
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/release.jks"
+
+      - name: Upload signed release APK only
+        if: env.RELEASE_SIGNED == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: app-apks
+          name: ${{ env.RELEASE_ARTIFACT_NAME }}
+          path: ${{ runner.temp }}/release-apk/*.apk
+          if-no-files-found: error
+
+      - name: Upload unsigned APKs (fallback when signing keys unavailable)
+        if: env.RELEASE_SIGNED != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GroqChat-v${{ env.APP_VERSION }}-build${{ github.run_number }}-unsigned
           path: |
             ${{ env.PROJECT_ROOT }}/app/build/outputs/apk/debug/*.apk
             ${{ env.PROJECT_ROOT }}/app/build/outputs/apk/release/*.apk
