@@ -3,7 +3,6 @@ package com.example.groqchat
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
-import android.os.Build
 import android.util.Base64
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -52,21 +51,15 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,11 +74,9 @@ import androidx.core.content.FileProvider
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import android.content.Context
 import android.content.Intent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.border
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -1399,36 +1390,42 @@ fun OptionSheet(
     val query = q.trim()
     val shown = options.filter { query.isEmpty() || it.id.contains(query, true) || it.group.contains(query, true) }
     val grouped = shown.groupBy { it.group }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+    val cs = MaterialTheme.colorScheme
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        shape = LpuSheetShape,
+        containerColor = cs.background,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.85f).navigationBarsPadding()) {
-            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp))
+            Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 20.dp))
             if (options.size > 6) OutlinedTextField(
                 value = q, onValueChange = { q = it }, singleLine = true,
+                shape = LpuCardShape,
                 label = { Text("Search model or publisher") },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
             )
             if (options.isEmpty()) Text(
                 "Nothing to show yet. Save your API key in Settings to load the list.",
-                modifier = Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(20.dp), color = cs.onSurfaceVariant
             )
             LazyColumn(Modifier.weight(1f)) {
                 grouped.forEach { (g, list) ->
                     if (g.isNotBlank()) item(key = "header_$g") {
-                        Text(
-                            "$g  ·  ${list.size}", fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant)
+                        Box(
+                            Modifier.fillMaxWidth().background(cs.surfaceContainerLow)
                                 .padding(horizontal = 20.dp, vertical = 6.dp)
-                        )
+                        ) {
+                            LpuEyebrow("${g.uppercase()} · ${list.size}", color = cs.primary)
+                        }
                     }
                     items(list, key = { "$g/${it.id}" }) { o ->
                         ListItem(
-                            headlineContent = { Text(o.id) },
-                            supportingContent = if (o.sub.isNotBlank()) ({ Text(o.sub) }) else null,
-                            trailingContent = if (o.id in selected) ({ Icon(Icons.Default.Check, "Selected") }) else null,
+                            colors = ListItemDefaults.colors(containerColor = cs.background),
+                            headlineContent = { Text(o.id, style = LpuTextStyles.monoMd) },
+                            supportingContent = if (o.sub.isNotBlank()) ({ Text(o.sub, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant) }) else null,
+                            trailingContent = if (o.id in selected) ({ Icon(Icons.Default.Check, "Selected", tint = cs.primary) }) else null,
                             modifier = Modifier.clickable { onSelect(o.id); onDismiss() }
                         )
                     }
@@ -2114,11 +2111,16 @@ fun fillTemplate(body: String, values: Map<String, String>): String =
 fun TemplateSheet(vm: ChatViewModel, onDismiss: () -> Unit) {
     var chosen by remember { mutableStateOf<PromptTemplate?>(null) }
     val all = BUILTIN_TEMPLATES + vm.settings.templates
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = LpuSheetShape,
+        containerColor = MaterialTheme.colorScheme.background,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
         Column(Modifier.fillMaxWidth().fillMaxHeight(0.7f).navigationBarsPadding()) {
-            Text("Prompt templates", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
+            Text("Prompt templates", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             LazyColumn(Modifier.weight(1f)) {
-                items(all) { t ->
+                itemsIndexed(all, key = { idx, t -> "${t.name}_$idx" }) { _, t ->
                     ListItem(
                         headlineContent = { Text(t.name) },
                         supportingContent = { Text(t.body, maxLines = 2, overflow = TextOverflow.Ellipsis) },

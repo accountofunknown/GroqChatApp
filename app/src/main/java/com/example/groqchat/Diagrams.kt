@@ -24,7 +24,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,13 +81,22 @@ try {
 """.trimIndent()
 }
 
+private val SVG_SCRIPT_BLOCK = Regex("<script[\\s\\S]*?</script\\s*>", RegexOption.IGNORE_CASE)
+private val SVG_SCRIPT_SELF = Regex("<script[^>]*/>", RegexOption.IGNORE_CASE)
+private val SVG_FOREIGN_OBJ = Regex("<foreignObject[\\s\\S]*?</foreignObject\\s*>", RegexOption.IGNORE_CASE)
+private val SVG_EVENT_ATTR = Regex("\\son\\w+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)", RegexOption.IGNORE_CASE)
+private val SVG_JS_URI = Regex("(?:javascript|data\\s*:\\s*text/html)\\s*:", RegexOption.IGNORE_CASE)
+private val SVG_VIEWBOX = Regex("viewBox\\s*=\\s*[\"']\\s*[-\\d.]+[ ,]+[-\\d.]+[ ,]+([\\d.]+)[ ,]+([\\d.]+)", RegexOption.IGNORE_CASE)
+private val SVG_WIDTH = Regex("\\swidth\\s*=\\s*[\"']([\\d.]+)", RegexOption.IGNORE_CASE)
+private val SVG_HEIGHT = Regex("\\sheight\\s*=\\s*[\"']([\\d.]+)", RegexOption.IGNORE_CASE)
+
 /** Removes scripts, event handlers and foreign content. The preview also runs with JavaScript switched off. */
 internal fun sanitizeSvg(svg: String): String = svg
-    .replace(Regex("<script[\\s\\S]*?</script\\s*>", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("<script[^>]*/>", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("<foreignObject[\\s\\S]*?</foreignObject\\s*>", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("\\son\\w+\\s*=\\s*(\"[^\"]*\"|'[^']*')", RegexOption.IGNORE_CASE), "")
-    .replace(Regex("javascript:", RegexOption.IGNORE_CASE), "")
+    .replace(SVG_SCRIPT_BLOCK, "")
+    .replace(SVG_SCRIPT_SELF, "")
+    .replace(SVG_FOREIGN_OBJ, "")
+    .replace(SVG_EVENT_ATTR, "")
+    .replace(SVG_JS_URI, "")
 
 internal fun svgHtml(svg: String, interactive: Boolean): String {
     val overflow = if (interactive) "auto" else "hidden"
@@ -106,12 +114,12 @@ svg{max-width:100%;height:auto;display:block;margin:0 auto}
 
 /** Width / height of an SVG from its viewBox (or width and height attributes). */
 internal fun svgAspect(svg: String): Float {
-    val vb = Regex("viewBox\\s*=\\s*[\"']\\s*[-\\d.]+[ ,]+[-\\d.]+[ ,]+([\\d.]+)[ ,]+([\\d.]+)", RegexOption.IGNORE_CASE).find(svg)
+    val vb = SVG_VIEWBOX.find(svg)
     var w = vb?.groupValues?.get(1)?.toFloatOrNull()
     var h = vb?.groupValues?.get(2)?.toFloatOrNull()
     if (w == null || h == null || w <= 0f || h <= 0f) {
-        w = Regex("\\swidth\\s*=\\s*[\"']([\\d.]+)", RegexOption.IGNORE_CASE).find(svg)?.groupValues?.get(1)?.toFloatOrNull()
-        h = Regex("\\sheight\\s*=\\s*[\"']([\\d.]+)", RegexOption.IGNORE_CASE).find(svg)?.groupValues?.get(1)?.toFloatOrNull()
+        w = SVG_WIDTH.find(svg)?.groupValues?.get(1)?.toFloatOrNull()
+        h = SVG_HEIGHT.find(svg)?.groupValues?.get(1)?.toFloatOrNull()
     }
     return if (w != null && h != null && w > 0f && h > 0f) (w / h).coerceIn(0.2f, 5f) else 1.6f
 }

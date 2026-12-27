@@ -112,10 +112,33 @@ android {
         unitTests.isReturnDefaultValues = true
         animationsDisabled = true
     }
+    val ksPath = System.getenv("RELEASE_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }
+    val ksPass = System.getenv("KEYSTORE_PASSWORD")?.takeIf { it.isNotBlank() }
+    val kAlias = System.getenv("KEY_ALIAS")?.takeIf { it.isNotBlank() }
+    val kPass = System.getenv("KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+    val ksFile = ksPath?.let(::file)
+    val hasReleaseSigning = ksFile != null && ksFile.exists() && ksPass != null && kAlias != null && kPass != null
+
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = ksFile
+                storePassword = ksPass
+                keyAlias = kAlias
+                keyPassword = kPass
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

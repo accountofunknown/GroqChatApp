@@ -1,14 +1,11 @@
 package com.example.groqchat
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -17,14 +14,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -289,7 +283,7 @@ fun SettingsScreen(vm: ChatViewModel, onClose: () -> Unit) {
                     valueRange = 1f..8f, steps = 6,
                     modifier = Modifier.fillMaxWidth()
                 )
-                HorizontalDivider()
+                LpuDivider()
                 Text("Device tools", fontWeight = FontWeight.SemiBold)
                 SwitchRow(
                     "Device data tools",
@@ -307,7 +301,7 @@ fun SettingsScreen(vm: ChatViewModel, onClose: () -> Unit) {
                         vm.update(s.copy(deviceToolsOff = next.joinToString(",")))
                     }
                 }
-                HorizontalDivider()
+                LpuDivider()
                 Text("Your tools", fontWeight = FontWeight.SemiBold)
                 if (vm.customTools.isEmpty()) Hint("None yet.")
                 vm.customTools.forEachIndexed { i, t ->
@@ -369,7 +363,7 @@ fun SettingsScreen(vm: ChatViewModel, onClose: () -> Unit) {
                         fontSize = 12.sp, color = cs.error
                     )
                 }
-                HorizontalDivider()
+                LpuDivider()
                 Text("Remote MCP servers & connectors", fontWeight = FontWeight.SemiBold)
                 if (vm.mcpServers.isEmpty()) Hint("None added yet.")
                 vm.mcpServers.forEachIndexed { i, srv ->
@@ -405,7 +399,7 @@ fun SettingsScreen(vm: ChatViewModel, onClose: () -> Unit) {
                     label = { Text("Language code (e.g. en) – blank = auto") }, modifier = Modifier.fillMaxWidth()
                 )
                 SwitchRow("Translate speech to English", "Uses whisper-large-v3", s.translate) { vm.update(s.copy(translate = it)) }
-                HorizontalDivider()
+                LpuDivider()
                 Picker("Text-to-speech model", s.ttsModel, ttsIds, vm.owners) { m ->
                     vm.update(s.copy(ttsModel = m, ttsVoice = if (m.contains("arabic")) ARABIC_VOICES.first() else ENGLISH_VOICES.last()))
                 }

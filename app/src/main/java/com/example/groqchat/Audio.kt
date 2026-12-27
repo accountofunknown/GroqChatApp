@@ -118,15 +118,20 @@ class Player {
 
 /** Text splitter: Orpheus accepts max 200 characters per request. */
 object TtsText {
+    private val FENCED_CODE = Regex("```[\\s\\S]*?```")
+    private val MD_PUNCT = Regex("[*_#`>|]")
+    private val MULTI_SPACE = Regex("\\s+")
+    private val SENTENCE_BREAK = Regex("(?<=[.!?؟。])\\s+")
+
     fun chunks(raw: String, max: Int = 200, limit: Int = 10): List<String> {
-        val clean = raw.replace(Regex("```[\\s\\S]*?```"), " ")
-            .replace(Regex("[*_#`>|]"), "")
-            .replace(Regex("\\s+"), " ").trim()
+        val clean = raw.replace(FENCED_CODE, " ")
+            .replace(MD_PUNCT, "")
+            .replace(MULTI_SPACE, " ").trim()
         if (clean.isEmpty()) return emptyList()
         val out = mutableListOf<String>()
         var cur = StringBuilder()
         fun flush() { if (cur.isNotBlank()) out.add(cur.toString().trim()); cur = StringBuilder() }
-        for (s in clean.split(Regex("(?<=[.!?؟。])\\s+"))) {
+        for (s in clean.split(SENTENCE_BREAK)) {
             var piece = s
             while (piece.length > max) {
                 val cut = piece.lastIndexOf(' ', max).let { if (it <= 0) max else it }

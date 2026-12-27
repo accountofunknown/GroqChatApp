@@ -73,7 +73,7 @@ object DocReader {
                     val xml = bytes.toString(Charsets.UTF_8)
                     return xml
                         .replace("</w:p>", "\n").replace("<w:tab/>", "\t").replace("<w:br/>", "\n")
-                        .replace(Regex("<[^>]+>"), "")
+                        .replace(XML_TAG_RE, "")
                         .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
                         .replace("&quot;", "\"").replace("&apos;", "'")
                 }

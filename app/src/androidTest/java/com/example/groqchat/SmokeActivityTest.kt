@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 
 /**
  * Emulator smoke: app launches without crashing.
- * With a blank API key the UI opens Settings (or shows onboarding copy).
+ * With a blank API key the UI opens LPU Precision Onboarding (or Settings/empty chat).
  */
 @RunWith(AndroidJUnit4::class)
 @LargeTest
@@ -22,23 +22,27 @@ class SmokeActivityTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun appLaunches_showsSettingsOrChatChrome() {
+    fun appLaunches_showsOnboardingSettingsOrChatChrome() {
         composeRule.waitForIdle()
-        val settingsVisible = runCatching {
-            composeRule.onNodeWithText("API key", substring = true).assertIsDisplayed()
+        val apiKeyVisible = runCatching {
+            composeRule.onNodeWithText("API key", substring = true, ignoreCase = true).assertIsDisplayed()
+            true
+        }.getOrDefault(false)
+        val onboardingVisible = runCatching {
+            composeRule.onNodeWithText("Start chatting", substring = true, ignoreCase = true).assertIsDisplayed()
             true
         }.getOrDefault(false)
         val doneVisible = runCatching {
-            composeRule.onNodeWithText("Done").assertIsDisplayed()
+            composeRule.onNodeWithText("Done", ignoreCase = true).assertIsDisplayed()
             true
         }.getOrDefault(false)
-        val helpVisible = runCatching {
-            composeRule.onNodeWithText("How can I help?", substring = true).assertIsDisplayed()
+        val chatVisible = runCatching {
+            composeRule.onNodeWithText("LPU READY", substring = true, ignoreCase = true).assertIsDisplayed()
             true
         }.getOrDefault(false)
         assertTrue(
-            "Expected Settings or chat empty state after launch",
-            settingsVisible || doneVisible || helpVisible
+            "Expected Onboarding, Settings, or chat empty state after launch",
+            apiKeyVisible || onboardingVisible || doneVisible || chatVisible
         )
     }
 }
