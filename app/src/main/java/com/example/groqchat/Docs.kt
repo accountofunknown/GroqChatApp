@@ -8,6 +8,8 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.util.zip.ZipInputStream
 
+private val XML_TAG_RE = Regex("<[^>]+>")
+
 /** Pulls plain text out of PDFs, Word (.docx) files and text-like files so the model can read them. */
 object DocReader {
     const val MAX_CHARS = 100_000
